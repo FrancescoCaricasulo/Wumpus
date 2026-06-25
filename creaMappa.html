@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wumpus Map Builder</title>
+    <style>
+        :root {
+            --bg-color: #1e1e2e;
+            --panel-color: #252538;
+            --border-color: #444465;
+            --text-color: #cdd6f4;
+            --accent-color: #89b4fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: var(--accent-color);
+        }
+
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        .sidebar {
+            background-color: var(--panel-color);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .main-panel {
+            flex: 2;
+            min-width: 350px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: var(--panel-color);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .grid-container {
+            overflow: auto;
+            max-width: 100%;
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #11111b;
+            border-radius: 4px;
+        }
+
+        .grid {
+            display: grid;
+            gap: 2px;
+            background-color: var(--border-color);
+            border: 2px solid var(--border-color);
+        }
+
+        .cell {
+            width: 45px;
+            height: 45px;
+            background-color: #181825;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.2s;
+            font-size: 12px;
+            position: relative;
+        }
+
+        .cell:hover {
+            filter: brightness(1.3);
+        }
+
+        /* Stili Elementi */
+        .cell.empty { background-color: #181825; }
+        .cell.start { background-color: #a6e3a1; color: #11111b; }
+        .cell.wall { background-color: #6c7086; color: #fff; }
+        .cell.pit { background-color: #f38ba8; color: #11111b; }
+        .cell.wumpus { background-color: #fab387; color: #11111b; }
+        .cell.gold { background-color: #f9e2af; color: #11111b; }
+
+        .cell::after {
+            content: attr(data-coord);
+            position: absolute;
+            bottom: 1px;
+            right: 2px;
+            font-size: 8px;
+            color: #585b70;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        input[type="number"], select {
+            width: 100%;
+            padding: 8px;
+            background-color: #11111b;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        .tool-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn-tool {
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            background-color: #11111b;
+            color: var(--text-color);
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .btn-tool.active {
+            background-color: var(--accent-color);
+            color: #11111b;
+            border-color: var(--accent-color);
+        }
+
+        textarea {
+            width: 100%;
+            height: 250px;
+            background-color: #11111b;
+            color: #a6e3a1;
+            font-family: 'Courier New', Courier, monospace;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            resize: vertical;
+            box-sizing: border-box;
+            margin-top: 15px;
+        }
+
+        .btn-copy {
+            width: 100%;
+            padding: 10px;
+            background-color: #a6e3a1;
+            color: #11111b;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+        .btn-copy:hover { filter: brightness(1.1); }
+    </style>
+</head>
+<body>
+
+    <h1>Wumpus World Map Builder</h1>
+
+    <div class="container">
+        <div class="sidebar">
+            <h3>Dimensioni Griglia</h3>
+            <div class="form-group">
+                <label>Larghezza (Width - X):</label>
+                <input type="number" id="width" value="8" min="2" max="20" onchange="initGrid()">
+            </div>
+            <div class="form-group">
+                <label>Altezza (Height - Y):</label>
+                <input type="number" id="height" value="6" min="2" max="20" onchange="initGrid()">
+            </div>
+
+            <h3>Strumenti di Disegno</h3>
+            <div class="tool-box">
+                <div class="btn-tool active" onclick="setTool('empty')" id="tool-empty">Gomma</div>
+                <div class="btn-tool" onclick="setTool('start')" id="tool-start">Start (S)</div>
+                <div class="btn-tool" onclick="setTool('wall')" id="tool-wall">Muro (W)</div>
+                <div class="btn-tool" onclick="setTool('pit')" id="tool-pit">Pozzo (P)</div>
+                <div class="btn-tool" onclick="setTool('wumpus')" id="tool-wumpus">Wumpus (M)</div>
+                <div class="btn-tool" onclick="setTool('gold')" id="tool-gold">Oro (G)</div>
+            </div>
+
+            <h3>Parametri Gioco</h3>
+            <div class="form-group"><label>Max Steps:</label><input type="number" id="max_steps" value="200" onchange="updateJSON()"></div>
+            <div class="form-group"><label>Step Cost:</label><input type="number" id="step_cost" value="-1.0" step="0.1" onchange="updateJSON()"></div>
+            <div class="form-group"><label>Death Cost:</label><input type="number" id="death_cost" value="-100.0" step="1" onchange="updateJSON()"></div>
+            <div class="form-group"><label>Grab Reward:</label><input type="number" id="grab_reward" value="100.0" step="1" onchange="updateJSON()"></div>
+            <div class="form-group">
+                <label>End on Grab:</label>
+                <select id="end_on_grab" onchange="updateJSON()">
+                    <option value="true" selected>true</option>
+                    <option value="false">false</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="main-panel">
+            <h3>Mappa Interattiva</h3>
+            <p style="font-size: 12px; color: #a6adc8; margin-top:0;">Nota: Le coordinate originano da [0,0] in basso a sinistra (Standard del gioco).</p>
+            <div class="grid-container">
+                <div id="grid" class="grid"></div>
+            </div>
+
+            <h3>JSON Generato</h3>
+            <textarea id="json-output" readonly></textarea>
+            <button class="btn-copy" onclick="copyJson()">Copia JSON</button>
+        </div>
+    </div>
+
+    <script>
+        let currentTool = 'empty';
+        let mapData = {
+            start: [0, 0],
+            walls: [],
+            pits: [],
+            wumpus: null,
+            gold: null
+        };
+
+        // Carica i dati di default corrispondenti al tuo esempio
+        function loadDefaultSetup() {
+            mapData.walls = [[0, 5], [1,0], [1, 1], [1, 2], [1, 5], [2,1], [3,1], [5, 3], [5, 5], [6, 0], [6, 5]];
+            mapData.pits = [[2, 5], [5, 4]];
+            mapData.wumpus = [3, 2];
+            mapData.gold = [7, 5];
+            mapData.start = [0,0];
+        }
+
+        function setTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.btn-tool').forEach(b => b.classList.remove('active'));
+            document.getElementById(`tool-${tool}`).classList.add('active');
+        }
+
+        function initGrid() {
+            const width = parseInt(document.getElementById('width').value);
+            const height = parseInt(document.getElementById('height').value);
+            const gridEl = document.getElementById('grid');
+            
+            gridEl.innerHTML = '';
+            gridEl.style.gridTemplateColumns = `repeat(${width}, 45px)`;
+
+            // Pulizia di elementi fuori dai nuovi bordi
+            mapData.walls = mapData.walls.filter(([x, y]) => x < width && y < height);
+            mapData.pits = mapData.pits.filter(([x, y]) => x < width && y < height);
+            if (mapData.wumpus && (mapData.wumpus[0] >= width || mapData.wumpus[1] >= height)) mapData.wumpus = null;
+            if (mapData.gold && (mapData.gold[0] >= width || mapData.gold[1] >= height)) mapData.gold = null;
+            if (mapData.start[0] >= width || mapData.start[1] >= height) mapData.start = [0, 0];
+
+            // Generazione della griglia visiva invertendo le Y in modo che [0,0] sia in basso a sinistra
+            for (let y = height - 1; y >= 0; y--) {
+                for (let x = 0; x < width; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+                    cell.setAttribute('data-coord', `${x},${y}`);
+                    
+                    // Assegna la classe corretta al caricamento iniziale
+                    if (mapData.start && mapData.start[0] === x && mapData.start[1] === y) {
+                        cell.classList.add('start');
+                        cell.innerText = 'S';
+                    } else if (mapData.wumpus && mapData.wumpus[0] === x && mapData.wumpus[1] === y) {
+                        cell.classList.add('wumpus');
+                        cell.innerText = 'W';
+                    } else if (mapData.gold && mapData.gold[0] === x && mapData.gold[1] === y) {
+                        cell.classList.add('gold');
+                        cell.innerText = 'G';
+                    } else if (mapData.walls.some(([wx, wy]) => wx === x && wy === y)) {
+                        cell.classList.add('wall');
+                        cell.innerText = '█';
+                    } else if (mapData.pits.some(([px, py]) => px === x && py === y)) {
+                        cell.classList.add('pit');
+                        cell.innerText = 'O';
+                    } else {
+                        cell.classList.add('empty');
+                    }
+
+                    cell.addEventListener('click', () => handleCellClick(x, y));
+                    gridEl.appendChild(cell);
+                }
+            }
+            updateJSON();
+        }
+
+        function handleCellClick(x, y) {
+            // Rimuovi la coordinata corrente da tutte le liste/variabili per sovrascrittura pulita
+            mapData.walls = mapData.walls.filter(([wx, wy]) => !(wx === x && wy === y));
+            mapData.pits = mapData.pits.filter(([px, py]) => !(px === x && py === y));
+            if (mapData.wumpus && mapData.wumpus[0] === x && mapData.wumpus[1] === y) mapData.wumpus = null;
+            if (mapData.gold && mapData.gold[0] === x && mapData.gold[1] === y) mapData.gold = null;
+            if (mapData.start && mapData.start[0] === x && mapData.start[1] === y) mapData.start = null;
+
+            // Applica il nuovo tool
+            if (currentTool === 'wall') {
+                mapData.walls.push([x, y]);
+            } else if (currentTool === 'pit') {
+                mapData.pits.push([x, y]);
+            } else if (currentTool === 'wumpus') {
+                mapData.wumpus = [x, y];
+            } else if (currentTool === 'gold') {
+                mapData.gold = [x, y];
+            } else if (currentTool === 'start') {
+                mapData.start = [x, y];
+            }
+
+            initGrid(); // Rinfresca la visualizzazione grafica e aggiorna il JSON
+        }
+
+        function updateJSON() {
+            const width = parseInt(document.getElementById('width').value);
+            const height = parseInt(document.getElementById('height').value);
+            
+            const fullOutput = {
+                width: width,
+                height: height,
+                start: mapData.start,
+                walls: mapData.walls.sort((a, b) => a[0] - b[0] || a[1] - b[1]), // Ordina per comodità visiva
+                pits: mapData.pits.sort((a, b) => a[0] - b[0] || a[1] - b[1]),
+                wumpus: mapData.wumpus,
+                gold: mapData.gold,
+                max_steps: parseInt(document.getElementById('max_steps').value),
+                step_cost: parseFloat(document.getElementById('step_cost').value),
+                death_cost: parseFloat(document.getElementById('death_cost').value),
+                grab_reward: parseFloat(document.getElementById('grab_reward').value),
+                end_on_grab: document.getElementById('end_on_grab').value === 'true'
+            };
+
+            document.getElementById('json-output').value = JSON.stringify(fullOutput, null, 2);
+        }
+
+        function copyJson() {
+            const textarea = document.getElementById('json-output');
+            textarea.select();
+            document.execCommand('copy');
+            alert('JSON copiato negli appunti!');
+        }
+
+        // Setup iniziale con i dati forniti dall'utente
+        loadDefaultSetup();
+        initGrid();
+    </script>
+</body>
+</html>
